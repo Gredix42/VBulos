@@ -8,3 +8,5 @@ __pycache__/
 README.md
 instalar.sh
 instalar.ps1
+*.pdf
+docs/
