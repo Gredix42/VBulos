@@ -1,0 +1,10 @@
+.env
+.env.example
+datos/
+trabajos/
+.git/
+__pycache__/
+*.pyc
+README.md
+instalar.sh
+instalar.ps1

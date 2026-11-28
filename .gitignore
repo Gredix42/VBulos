@@ -1,0 +1,15 @@
+# Configuración y secretos locales
+.env
+
+# Datos persistentes: vídeos, transcripciones, modelo de Whisper y sesión de Claude
+datos/
+trabajos/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Sistema
+.DS_Store
+Thumbs.db

@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#171a21">
+<title>Verificador de vídeos</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel2: #1e222b; --borde: #2a2f3a;
+    --texto: #e6e8ee; --suave: #9aa3b2; --acento: #d97757;
+    --verdadero: #2fb171; --mayormente: #8bc34a; --enganoso: #f0a020; --falso: #e5484d; --nover: #7a8394;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--texto); height: 100vh; display: flex; flex-direction: column; }
+  a { color: #7fb4ff; }
+  button { font: inherit; cursor: pointer; }
+  header { display: flex; gap: 14px; align-items: center; padding: 10px 16px;
+           background: var(--panel); border-bottom: 1px solid var(--borde); }
+  header h1 { font-size: 16px; margin: 0; white-space: nowrap; }
+  header h1 span { color: var(--acento); }
+  #formulario { display: flex; gap: 8px; flex: 1; align-items: center; }
+  #url { flex: 1; min-width: 120px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--borde);
+         background: var(--bg); color: var(--texto); }
+  .boton { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--borde); background: var(--panel2); color: var(--texto); }
+  .boton:hover { border-color: var(--suave); }
+  .boton.principal { background: var(--acento); border-color: var(--acento); color: #fff; font-weight: 600; }
+  .boton:disabled { opacity: .5; cursor: default; }
+  #archivo { display: none; }
+  #nombreArchivo { color: var(--suave); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .solo-movil { display: none; }
+  #menu { display: none; padding: 6px 11px; font-size: 18px; line-height: 1; }
+  #velo { display: none; }
+  #aviso { display: none; padding: 8px 16px; background: #3a2a10; color: #ffd28a; border-bottom: 1px solid #5a4218; }
+
+  #layout { flex: 1; display: grid; grid-template-columns: 240px minmax(0, 1.1fr) minmax(0, 1fr); min-height: 0; }
+  aside { border-right: 1px solid var(--borde); overflow-y: auto; background: var(--panel); }
+  aside h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); margin: 14px 14px 6px; }
+  .trabajo { padding: 10px 14px; border-bottom: 1px solid var(--borde); cursor: pointer; position: relative; }
+  .trabajo:hover { background: var(--panel2); }
+  .trabajo.activo { background: var(--panel2); box-shadow: inset 3px 0 0 var(--acento); }
+  .trabajo .tit { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 18px; }
+  .trabajo .meta { color: var(--suave); font-size: 12px; }
+  .trabajo .borrar { position: absolute; right: 8px; top: 8px; background: none; border: none; color: var(--suave); display: none; }
+  .trabajo:hover .borrar { display: block; }
+
+  #centro { overflow-y: auto; padding: 16px; border-right: 1px solid var(--borde); }
+  #vacio { color: var(--suave); text-align: center; margin-top: 80px; }
+  video { width: 100%; max-height: 50vh; background: #000; border-radius: 10px; }
+  #titulo { font-size: 17px; margin: 12px 0 4px; }
+  #fuente { color: var(--suave); font-size: 12px; word-break: break-all; }
+  .estado { margin: 12px 0; padding: 10px 12px; background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; }
+  .estado .fila { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+  .fase { font-weight: 600; text-transform: capitalize; }
+  .barra { height: 6px; background: var(--bg); border-radius: 4px; overflow: hidden; margin-top: 8px; }
+  .barra div { height: 100%; background: var(--acento); transition: width .4s; }
+  .estado .msg { color: var(--suave); margin-top: 6px; font-size: 13px; white-space: pre-wrap; }
+  .estado.error { border-color: var(--falso); }
+
+  #resumen { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+
+  /* barra de marcas bajo el vídeo */
+  .marcas { position: relative; height: 30px; margin-top: 6px; cursor: pointer; user-select: none; touch-action: manipulation; }
+  .marcas .pista { position: absolute; left: 0; right: 0; top: 13px; height: 4px; background: var(--panel2); border-radius: 2px; }
+  .marcas .hecho { position: absolute; left: 0; top: 13px; height: 4px; width: 0; background: #4a5263; border-radius: 2px; }
+  .marcas .cabezal { position: absolute; top: 7px; width: 2px; height: 16px; margin-left: -1px; background: var(--texto); border-radius: 1px; pointer-events: none; }
+  .marca { position: absolute; top: 5px; width: 12px; height: 20px; margin-left: -6px; padding: 0; border-radius: 4px;
+           border: 2px solid var(--bg); cursor: pointer; transition: transform .1s; }
+  .marca:hover, .marca:focus, .marca.ahora { transform: scaleY(1.25); outline: none; box-shadow: 0 0 0 2px var(--texto); }
+  .marca[data-tip] { position: absolute; }
+  .marca.pendiente { background: transparent !important; border: 2px dashed var(--suave); }
+  .marcas-leyenda { display: flex; justify-content: space-between; font-size: 11px; color: var(--suave); margin-top: -2px; }
+  .sin-video { padding: 22px 16px; text-align: center; color: var(--suave); background: var(--panel); border: 1px dashed var(--borde); border-radius: 10px; }
+  .chip { padding: 4px 10px; border-radius: 99px; border: 1px solid var(--borde); background: var(--panel); color: var(--texto); font-size: 13px; }
+  .chip .punto { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .chip.activo { border-color: var(--texto); }
+
+  #derecha { display: flex; flex-direction: column; min-height: 0; }
+  .pestanas { display: flex; border-bottom: 1px solid var(--borde); background: var(--panel); }
+  .pestanas button { flex: 1; padding: 10px; background: none; border: none; color: var(--suave); border-bottom: 2px solid transparent; }
+  .pestanas button.activa { color: var(--texto); border-bottom-color: var(--acento); }
+  .panel { flex: 1; overflow-y: auto; padding: 14px; display: none; position: relative; }
+  .panel.activo { display: block; }
+
+  .tarjeta { background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+  .tarjeta.ahora { border-color: var(--acento); }
+  .tarjeta .cab { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .ts { background: var(--panel2); border: 1px solid var(--borde); color: #7fb4ff; border-radius: 6px; padding: 1px 7px; font-variant-numeric: tabular-nums; font-size: 12px; }
+  .quien { color: var(--suave); font-size: 13px; flex: 1; }
+  .insignia { padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 700; color: #111; white-space: nowrap; }
+  .afirm { font-weight: 600; margin: 8px 0 4px; }
+  .cita { color: var(--suave); font-style: italic; font-size: 13px; }
+  .res { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--borde); }
+  .res p { margin: 4px 0; }
+  .dato { color: #cfe3ff; }
+  .fuentes { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+  .error-txt { color: #ff9b9e; font-size: 13px; margin-top: 6px; white-space: pre-wrap; }
+  .girando { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--suave); border-top-color: transparent; border-radius: 50%; animation: g 1s linear infinite; vertical-align: -2px; }
+  @keyframes g { to { transform: rotate(360deg); } }
+
+  .seg { display: flex; gap: 10px; padding: 3px 6px; border-radius: 6px; cursor: pointer; }
+  .seg:hover { background: var(--panel2); }
+  .seg.ahora { background: #2a2216; }
+  .seg .ts { flex: none; align-self: flex-start; }
+  .opciones-trans { display: flex; justify-content: flex-end; margin-bottom: 8px; color: var(--suave); font-size: 13px; }
+
+  #panelChat { display: none; flex-direction: column; padding: 0; }
+  #panelChat.activo { display: flex; }
+  #mensajes { flex: 1; overflow-y: auto; padding: 14px; }
+  .mensaje { max-width: 92%; padding: 9px 12px; border-radius: 12px; margin-bottom: 10px; white-space: normal; word-wrap: break-word; }
+  .mensaje.usuario { background: #2b3a55; margin-left: auto; }
+  .mensaje.claude { background: var(--panel); border: 1px solid var(--borde); }
+  .mensaje.error { background: #3a1718; color: #ffb3b5; }
+  #formChat { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--borde); background: var(--panel); }
+  #entradaChat { flex: 1; resize: none; height: 44px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--borde); background: var(--bg); color: var(--texto); font: inherit; }
+  .sugerencias { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+
+  /* selector de modelo y cajas de información */
+  .selmodelo { padding: 7px 8px; border-radius: 8px; border: 1px solid var(--borde); background: var(--bg); color: var(--texto); font: inherit; }
+  .info { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%;
+          border: 1px solid var(--suave); color: var(--suave); font-size: 12px; font-weight: 700; cursor: help; flex: none; }
+  [data-tip] { position: relative; }
+  [data-tip]:hover::after, [data-tip]:focus::after, [data-tip]:focus-within::after {
+    content: attr(data-tip); position: absolute; z-index: 50; top: calc(100% + 8px); left: 0;
+    width: max-content; max-width: 340px; padding: 10px 12px; border-radius: 10px;
+    background: #0b0d11; color: var(--texto); border: 1px solid var(--borde); box-shadow: 0 8px 24px rgba(0,0,0,.5);
+    font-size: 12.5px; font-weight: 400; line-height: 1.5; text-align: left; white-space: pre-line; pointer-events: none;
+  }
+  [data-tip].tip-izq:hover::after, [data-tip].tip-izq:focus::after, [data-tip].tip-izq:focus-within::after { left: auto; right: 0; }
+  [data-tip].tip-arriba:hover::after, [data-tip].tip-arriba:focus::after, [data-tip].tip-arriba:focus-within::after { top: auto; bottom: calc(100% + 8px); }
+  .acciones { display: flex; gap: 6px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+  .mini { padding: 3px 9px; font-size: 12px; border-radius: 6px; }
+  .modelo-chip { font-size: 11px; color: var(--suave); border: 1px solid var(--borde); border-radius: 99px; padding: 1px 7px; }
+  .modelo-msg { font-size: 11px; color: var(--suave); margin-top: 4px; }
+
+  /* ---------- tablet ---------- */
+  @media (max-width: 1100px) and (min-width: 801px) {
+    #layout { grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr); }
+    header h1 { display: none; }
+  }
+
+  /* ---------- móvil ---------- */
+  @media (max-width: 800px) {
+    body { height: auto; min-height: 100vh; display: block; font-size: 15px; }
+    header { flex-wrap: wrap; gap: 8px; padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top)); }
+    header h1 { flex: 1; font-size: 17px; }
+    #menu { display: inline-flex; }
+    #formulario { flex: 1 1 100%; flex-wrap: wrap; gap: 8px; }
+    #url { flex: 1 1 100%; font-size: 16px; padding: 10px 12px; }
+    .o-sep, .solo-pc { display: none; }
+    .solo-movil { display: inline; }
+    #formulario label.boton { white-space: nowrap; }
+    #formulario label.boton { flex: 1; text-align: center; }
+    #nombreArchivo { flex: 1 1 100%; order: 10; max-width: none; font-size: 13px; }
+    #nombreArchivo:empty { display: none; }
+    #enviar { flex: 1; }
+    .selmodelo { font-size: 15px; padding: 8px; }
+    .info { width: 26px; height: 26px; font-size: 14px; }
+
+    #layout { display: block; }
+    aside { position: fixed; top: 0; left: 0; bottom: 0; width: 82vw; max-width: 320px; z-index: 60;
+            transform: translateX(-100%); transition: transform .2s ease; box-shadow: 4px 0 24px rgba(0,0,0,.5);
+            padding-top: env(safe-area-inset-top); }
+    body.menu-abierto aside { transform: none; }
+    body.menu-abierto #velo { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 55; }
+    body.menu-abierto { overflow: hidden; }
+    .trabajo { padding: 12px 40px 12px 14px; }
+    .trabajo .borrar { display: block; font-size: 16px; padding: 4px 8px; right: 4px; top: 10px; }
+
+    #centro { padding: 12px; border-right: none; overflow: visible; }
+    #vacio { margin-top: 40px; padding: 0 16px; }
+    video { max-height: 34vh; border-radius: 8px; }
+    #titulo { font-size: 16px; }
+
+    #derecha { display: block; border-top: 1px solid var(--borde); }
+    .pestanas { position: sticky; top: 0; z-index: 20; }
+    .pestanas button { padding: 12px 4px; font-size: 13.5px; }
+    .panel { overflow: visible; padding: 12px; }
+    #panelTrans.activo { height: 62vh; overflow-y: auto; }
+    #panelChat.activo { height: 75vh; height: 75dvh; }
+    #formChat { flex-wrap: wrap; padding: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+    #entradaChat { flex: 1 1 100%; font-size: 16px; height: 52px; }
+    #formChat > span { flex: 1; }
+    #formChat .selmodelo { flex: 1; }
+    #enviarChat { flex: 1; }
+
+    .tarjeta { padding: 12px 11px; }
+    .ts { padding: 3px 9px; font-size: 13px; }
+    .mini { padding: 6px 11px; font-size: 13px; }
+    .chip { padding: 6px 12px; }
+    .mensaje { max-width: 96%; }
+    [data-tip]:hover::after, [data-tip]:focus::after, [data-tip]:focus-within::after { max-width: calc(100vw - 32px); font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <button id="menu" class="boton" type="button" aria-label="Ver análisis">☰</button>
+  <h1>Verificador de <span>vídeos</span></h1>
+  <form id="formulario">
+    <input id="url" type="text" placeholder="Pega un enlace (YouTube, X, Instagram, TikTok…)" autocomplete="off">
+    <span class="o-sep" style="color:var(--suave)">o</span>
+    <label class="boton" for="archivo"><span class="solo-pc">Elegir archivo</span><span class="solo-movil">📎 Archivo</span></label>
+    <input id="archivo" type="file" accept="video/*,audio/*,.mkv,.mov,.avi,.mp3,.m4a,.wav">
+    <span id="nombreArchivo"></span>
+    <select id="modo" class="selmodelo" aria-label="Modelo de Claude">
+      <option value="mixto">Mixto</option>
+      <option value="sonnet">Sonnet</option>
+      <option value="opus">Opus</option>
+    </select>
+    <span class="info tip-izq" tabindex="0" data-tip="MIXTO (recomendado)&#10;Opus elige qué afirmaciones verificar (1 consulta por vídeo) y Sonnet las verifica (1 consulta por afirmación).&#10;✔ Buen criterio al elegir y poco gasto del plan&#10;✔ Puedes reverificar cualquier tarjeta con Opus&#10;&#10;SONNET&#10;✔ Más rápido y gasta mucho menos cupo del plan Pro&#10;✔ Muy bueno comprobando cifras concretas con fuentes oficiales&#10;✘ Menos fino con matices: datos sacados de contexto, comparaciones tramposas&#10;✘ Suele hacer menos búsquedas por afirmación&#10;&#10;OPUS&#10;✔ Mejor con matices: distingue mejor «engañoso» de «mayormente verdadero»&#10;✔ Investiga más a fondo y contrasta más fuentes&#10;✔ Se le escapan menos afirmaciones importantes&#10;✘ Más lento y gasta el cupo del plan Pro bastante más rápido">i</span>
+    <button class="boton principal" id="enviar" type="submit">Analizar</button>
+  </form>
+</header>
+<div id="aviso"></div>
+
+<div id="velo"></div>
+<div id="layout">
+  <aside>
+    <h2>Análisis</h2>
+    <div id="lista"></div>
+  </aside>
+
+  <main id="centro">
+    <div id="vacio">Pega un enlace o elige un archivo de vídeo para empezar.</div>
+    <div id="detalle" style="display:none">
+      <video id="video" controls preload="metadata"></video>
+      <div id="sinVideo" class="sin-video" style="display:none"></div>
+      <div id="marcas" class="marcas" title="">
+        <div class="pista"></div><div class="hecho" id="marcasHecho"></div>
+        <div id="listaMarcas"></div><div class="cabezal" id="cabezal"></div>
+      </div>
+      <div class="marcas-leyenda"><span id="marcaInicio">0:00</span><span id="marcaFin"></span></div>
+      <div id="titulo"></div>
+      <div id="fuente"></div>
+      <div id="estado" class="estado"></div>
+      <div id="resumen"></div>
+    </div>
+  </main>
+
+  <section id="derecha">
+    <div class="pestanas">
+      <button data-p="panelVerif" class="activa">Verificaciones</button>
+      <button data-p="panelTrans">Transcripción</button>
+      <button data-p="panelChat">Chat con Claude</button>
+    </div>
+    <div id="panelVerif" class="panel activo"></div>
+    <div id="panelTrans" class="panel">
+      <div class="opciones-trans"><label><input type="checkbox" id="seguir" checked> Seguir el vídeo</label></div>
+      <div id="trans"></div>
+    </div>
+    <div id="panelChat" class="panel">
+      <div id="mensajes"></div>
+      <form id="formChat">
+        <textarea id="entradaChat" placeholder="Pregunta lo que quieras sobre el vídeo… (Enter para enviar)"></textarea>
+        <span class="tip-izq tip-arriba" style="display:flex;align-items:center;gap:4px" tabindex="0" data-tip="Modelo para responder en el chat:&#10;&#10;SONNET: rápido y gasta poco. Ideal para resúmenes y preguntas sencillas.&#10;&#10;OPUS: más fino razonando y buscando. Úsalo para dudas complejas o si quieres una segunda opinión sobre un veredicto. Gasta más cupo.">
+          <select id="modeloChat" class="selmodelo" aria-label="Modelo del chat">
+            <option value="sonnet">Sonnet</option>
+            <option value="opus">Opus</option>
+          </select><span class="info">i</span>
+        </span>
+        <button class="boton principal" id="enviarChat" type="submit">Enviar</button>
+      </form>
+    </div>
+  </section>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const VER = {
+  "verdadero":            { c: "var(--verdadero)",  t: "Verdadero" },
+  "mayormente verdadero": { c: "var(--mayormente)", t: "Mayormente verdadero" },
+  "engañoso":             { c: "var(--enganoso)",   t: "Engañoso" },
+  "falso":                { c: "var(--falso)",      t: "Falso" },
+  "no verificable":       { c: "var(--nover)",      t: "No verificable" },
+};
+const FASES = { "en cola": "En cola", descargando: "Descargando", transcribiendo: "Transcribiendo",
+  extrayendo: "Buscando afirmaciones", verificando: "Verificando", terminado: "Terminado",
+  error: "Error", interrumpido: "Interrumpido" };
+const FINALES = ["terminado", "error", "interrumpido"];
+const NOMBRE_MODELO = { sonnet: "Sonnet", opus: "Opus", predeterminado: "Predeterminado" };
+const TIP_REVERIF = {
+  opus: "Volver a verificar con OPUS\n✔ Más fino con matices y contexto\n✔ Contrasta más fuentes\n✘ Más lento y gasta más cupo\nÚtil si el veredicto no te convence o el tema es delicado.",
+  sonnet: "Volver a verificar con SONNET\n✔ Rápido y gasta poco cupo\n✔ Bien para cifras concretas\n✘ Menos fino con matices",
+};
+function tamano(b) {
+  if (b >= 1024 ** 3) return (b / 1024 ** 3).toFixed(1).replace(".", ",") + " GB";
+  if (b >= 1024 ** 2) return Math.round(b / 1024 ** 2) + " MB";
+  return Math.max(1, Math.round(b / 1024)) + " KB";
+}
+function nombreModelo(m) { return NOMBRE_MODELO[m] || m || "Predeterminado"; }
+function guardarPref(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function leerPref(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+let actual = null, estado = null, segs = [], nSegs = -1, filtro = null, temporizador = null;
+let ultimoVerif = "", ultimoChat = "";
+
+function fmt(t) {
+  t = Math.max(0, Math.floor(t || 0));
+  const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : String(m).padStart(2, "0")) + ":" + String(s).padStart(2, "0");
+}
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function urlSegura(u) { return /^https?:\/\//i.test(u || "") ? u : "#"; }
+const esMovil = () => window.matchMedia("(max-width: 800px)").matches;
+function irA(t) {
+  const v = $("#video");
+  if (!v.getAttribute("src")) return;
+  v.currentTime = t;
+  v.play().catch(() => {});
+  if (esMovil()) v.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function cerrarMenu() { document.body.classList.remove("menu-abierto"); }
+$("#menu").addEventListener("click", () => document.body.classList.toggle("menu-abierto"));
+$("#velo").addEventListener("click", cerrarMenu);
+async function api(url, opciones) {
+  const r = await fetch(url, opciones);
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 413) throw new Error("El archivo es demasiado grande para subirlo desde fuera de casa (Cloudflare limita a 100 MB). Súbelo desde tu red local o usa un enlace.");
+  if (r.status === 524 || r.status === 504) throw new Error("El servidor tardó demasiado en responder. Inténtalo de nuevo en un momento.");
+  if (!r.ok) throw new Error(j.error || r.statusText || ("Error " + r.status));
+  return j;
+}
+
+// ---------- comprobación inicial ----------
+async function comprobar() {
+  try {
+    const c = await api("/api/config");
+    const avisos = [];
+    if (!c.claude) avisos.push("No encuentro Claude Code ('claude'). Instálalo e inicia sesión con tu cuenta (mira el README).");
+    else if (!c.sesion_claude) avisos.push(c.en_docker
+      ? "Claude todavía no tiene sesión iniciada. En el equipo donde corre Docker ejecuta:  docker exec -it verificador claude  y elige iniciar sesión con tu cuenta de Claude (mira el README)."
+      : "Claude Code no parece tener sesión iniciada. Abre una terminal, ejecuta  claude  e inicia sesión con tu cuenta.");
+    if (!c.ffmpeg) avisos.push("ffmpeg no está instalado: los enlaces se descargarán en peor calidad. Recomendable instalarlo.");
+    if (avisos.length) { $("#aviso").innerHTML = avisos.map(esc).join("<br>"); $("#aviso").style.display = "block"; }
+  } catch (e) {}
+}
+
+// ---------- lista de análisis ----------
+async function cargarLista() {
+  try {
+    const lista = await api("/api/trabajos");
+    $("#lista").innerHTML = lista.length ? lista.map(t => `
+      <div class="trabajo ${t.id === actual ? "activo" : ""}" data-id="${t.id}">
+        <div class="tit" title="${esc(t.titulo)}">${esc(t.titulo)}</div>
+        <div class="meta">${esc(FASES[t.fase] || t.fase)} · ${new Date(t.creado * 1000).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}</div>
+        <button class="borrar" title="Borrar" data-borrar="${t.id}">✕</button>
+      </div>`).join("") : `<div class="meta" style="padding:14px">Todavía no hay análisis.</div>`;
+  } catch (e) {}
+}
+$("#lista").addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-borrar]");
+  if (b) {
+    ev.stopPropagation();
+    if (!confirm("¿Borrar este análisis y su vídeo?")) return;
+    try { await api("/api/trabajos/" + b.dataset.borrar, { method: "DELETE" }); } catch (e) { alert(e.message); }
+    if (b.dataset.borrar === actual) { actual = null; $("#detalle").style.display = "none"; $("#vacio").style.display = "block"; }
+    cargarLista();
+    return;
+  }
+  const t = ev.target.closest(".trabajo");
+  if (t) seleccionar(t.dataset.id);
+});
+
+// ---------- nuevo análisis ----------
+$("#archivo").addEventListener("change", () => {
+  const f = $("#archivo").files[0];
+  $("#nombreArchivo").textContent = f ? f.name : "";
+  if (f) $("#url").value = "";
+});
+$("#url").addEventListener("input", () => {
+  if ($("#url").value) { $("#archivo").value = ""; $("#nombreArchivo").textContent = ""; }
+});
+$("#formulario").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const fd = new FormData();
+  const f = $("#archivo").files[0];
+  if (f) fd.append("archivo", f); else fd.append("url", $("#url").value.trim());
+  fd.append("modo", $("#modo").value);
+  $("#enviar").disabled = true;
+  $("#enviar").textContent = f ? "Subiendo…" : "Enviando…";
+  try {
+    const t = await api("/api/trabajos", { method: "POST", body: fd });
+    $("#url").value = ""; $("#archivo").value = ""; $("#nombreArchivo").textContent = "";
+    await cargarLista();
+    seleccionar(t.id);
+  } catch (e) { alert(e.message); }
+  $("#enviar").disabled = false;
+  $("#enviar").textContent = "Analizar";
+});
+
+// ---------- seleccionar y refrescar ----------
+function seleccionar(id) {
+  cerrarMenu();
+  actual = id; segs = []; nSegs = -1; filtro = null; ultimoVerif = ""; ultimoChat = "";
+  const v = $("#video");
+  v.pause(); v.removeAttribute("src"); v.load(); v.dataset.id = "";
+  $("#trans").innerHTML = "";
+  $("#vacio").style.display = "none";
+  $("#detalle").style.display = "block";
+  document.querySelectorAll(".trabajo").forEach(x => x.classList.toggle("activo", x.dataset.id === id));
+  refrescar();
+}
+
+async function refrescar() {
+  clearTimeout(temporizador);
+  if (!actual) return;
+  const id = actual;
+  try {
+    const e = await api("/api/trabajos/" + id);
+    if (id !== actual) return;
+    estado = e;
+    pintarEstado();
+    const borrado = !!e.video_borrado;
+    $("#video").style.display = borrado ? "none" : "";
+    $("#sinVideo").style.display = borrado ? "block" : "none";
+    if (borrado) {
+      if ($("#video").dataset.id === id) { $("#video").pause(); $("#video").removeAttribute("src"); $("#video").load(); }
+      $("#video").dataset.id = id;
+      $("#sinVideo").innerHTML = "Vídeo borrado para liberar espacio. La transcripción y las verificaciones se conservan." +
+        (/^https?:/.test(e.fuente || "") ? `<br><a href="${esc(urlSegura(e.fuente))}" target="_blank" rel="noopener">Ver el vídeo original</a>` : "");
+    }
+    if (e.video && !borrado && $("#video").dataset.id !== id) {
+      $("#video").src = `/api/trabajos/${id}/video`;
+      $("#video").dataset.id = id;
+    }
+    if (e.n_segmentos !== nSegs) {
+      nSegs = e.n_segmentos;
+      segs = await api(`/api/trabajos/${id}/transcripcion`);
+      pintarTranscripcion();
+    }
+    pintarVerificaciones();
+    pintarChat();
+  } catch (err) {}
+  const ocupado = estado && (!FINALES.includes(estado.fase) || estado.chat_ocupado ||
+    (estado.verificaciones || []).some(v => ["pendiente", "verificando"].includes(v.estado)));
+  temporizador = setTimeout(refrescar, ocupado ? 2000 : 8000);
+}
+
+function pintarEstado() {
+  const e = estado;
+  $("#titulo").textContent = e.titulo || "";
+  $("#fuente").innerHTML = /^https?:/.test(e.fuente || "") ? `<a href="${esc(urlSegura(e.fuente))}" target="_blank" rel="noopener">${esc(e.fuente)}</a>` : esc(e.fuente);
+  const final = FINALES.includes(e.fase);
+  $("#estado").className = "estado" + (e.fase === "error" ? " error" : "");
+  $("#estado").innerHTML = `
+    <div class="fila">
+      <span class="fase">${!final ? '<span class="girando"></span> ' : ""}${esc(FASES[e.fase] || e.fase)}</span>
+      ${["error", "interrumpido"].includes(e.fase) ? '<button class="boton" id="reanudar">Reanudar</button>' : ""}
+    </div>
+    ${!final || e.fase === "terminado" ? `<div class="barra"><div style="width:${e.progreso || 0}%"></div></div>` : ""}
+    <div class="msg">${esc(e.mensaje || "")}</div>
+    ${e.video_bytes && e.transcripcion_completa ? `<div class="acciones"><button class="boton mini tip-arriba" id="borrarVideo" data-tip="Borra solo el archivo de vídeo del NAS para liberar espacio.&#10;Se conservan la transcripción, las verificaciones y el chat.&#10;Ya no podrás reproducirlo aquí.">🗑 Borrar vídeo (${tamano(e.video_bytes)})</button></div>` : ""}
+    ${e.modelo_extraccion ? `<div class="msg">Modelos: ${nombreModelo(e.modelo_extraccion)} elige las afirmaciones · ${nombreModelo(e.modelo_verificacion)} las verifica</div>` : ""}`;
+  const bv = $("#borrarVideo");
+  if (bv) bv.onclick = async () => {
+    if (!confirm("¿Borrar el vídeo de este análisis? Se conservan la transcripción y las verificaciones.")) return;
+    bv.disabled = true;
+    try { estado = await api(`/api/trabajos/${actual}/video`, { method: "DELETE" }); } catch (err) { alert(err.message); }
+    refrescar();
+  };
+  const r = $("#reanudar");
+  if (r) r.onclick = async () => { await api(`/api/trabajos/${actual}/reanudar`, { method: "POST" }); refrescar(); cargarLista(); };
+}
+
+// ---------- verificaciones ----------
+// ---------- marcas en la línea de tiempo ----------
+function duracionVideo() {
+  const v = $("#video");
+  if (v.duration && isFinite(v.duration)) return v.duration;
+  if (estado && estado.duracion) return estado.duracion;
+  const ts = (estado?.verificaciones || []).map(x => x.t);
+  const fin = segs.length ? segs[segs.length - 1].fin : 0;
+  return Math.max(fin, ...ts, 1) + 5;
+}
+function pintarMarcas() {
+  const vs = estado?.verificaciones || [];
+  const cont = $("#marcas");
+  if (!vs.length) { cont.style.display = "none"; $(".marcas-leyenda").style.display = "none"; return; }
+  cont.style.display = ""; $(".marcas-leyenda").style.display = "";
+  const dur = duracionVideo();
+  $("#marcaFin").textContent = fmt(dur);
+  $("#listaMarcas").innerHTML = vs.map((v, i) => {
+    const r = v.resultado;
+    const hecho = v.estado === "hecho" && r;
+    const ver = hecho ? (VER[r.veredicto] || VER["no verificable"]) : null;
+    const pos = Math.min(100, Math.max(0, v.t / dur * 100));
+    const texto = `${fmt(v.t)} · ${hecho ? ver.t : (v.estado === "error" ? "Error" : "Verificando…")}\n${v.afirmacion}`;
+    return `<button class="marca ${hecho ? "" : "pendiente"} ${pos > 55 ? "tip-izq" : ""}" style="left:${pos}%;${hecho ? `background:${ver.c}` : ""}"
+      data-marca="${i}" data-t="${v.t}" data-tip="${esc(texto)}" aria-label="${esc(texto)}"></button>`;
+  }).join("");
+  moverCabezal();
+}
+function moverCabezal() {
+  const dur = duracionVideo(), t = $("#video").currentTime || 0;
+  const pos = Math.min(100, t / dur * 100) + "%";
+  $("#cabezal").style.left = pos;
+  $("#marcasHecho").style.width = pos;
+  document.querySelectorAll(".marca").forEach(m => {
+    const mt = parseFloat(m.dataset.t);
+    m.classList.toggle("ahora", t >= mt && t < mt + 20);
+  });
+}
+$("#marcas").addEventListener("click", ev => {
+  const m = ev.target.closest(".marca");
+  if (m) {
+    irA(parseFloat(m.dataset.t));
+    const tarjeta = document.querySelector(`.tarjeta[data-i="${m.dataset.marca}"]`);
+    if (tarjeta && !esMovil()) tarjeta.scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+  const caja = $("#marcas").getBoundingClientRect();
+  const v = $("#video");
+  if (!v.getAttribute("src")) return;
+  v.currentTime = Math.max(0, (ev.clientX - caja.left) / caja.width) * duracionVideo();
+});
+$("#video").addEventListener("loadedmetadata", pintarMarcas);
+
+function pintarVerificaciones() {
+  const vs = estado.verificaciones;
+  const clave = JSON.stringify([vs, filtro, estado.fase]);
+  if (clave === ultimoVerif) return;
+  ultimoVerif = clave;
+  pintarMarcas();
+
+  if (!vs) {
+    $("#resumen").innerHTML = "";
+    $("#panelVerif").innerHTML = `<div style="color:var(--suave)">${
+      estado.fase === "error" || estado.fase === "interrumpido" ? "El análisis se detuvo antes de llegar a las verificaciones." :
+      "Las verificaciones aparecerán aquí cuando termine la transcripción y Claude encuentre las afirmaciones."}</div>`;
+    return;
+  }
+  // resumen
+  const cuenta = {};
+  vs.forEach(v => { const k = v.resultado?.veredicto; if (k) cuenta[k] = (cuenta[k] || 0) + 1; });
+  $("#resumen").innerHTML = Object.keys(VER).filter(k => cuenta[k]).map(k =>
+    `<button class="chip ${filtro === k ? "activo" : ""}" data-filtro="${k}"><span class="punto" style="background:${VER[k].c}"></span>${VER[k].t}: ${cuenta[k]}</button>`).join("")
+    + (filtro ? `<button class="chip" data-filtro="">Ver todas</button>` : "");
+
+  const lista = vs.map((v, i) => ({ ...v, i })).filter(v => !filtro || v.resultado?.veredicto === filtro);
+  if (!lista.length) { $("#panelVerif").innerHTML = `<div style="color:var(--suave)">No se han encontrado afirmaciones verificables en este vídeo.</div>`; return; }
+
+  $("#panelVerif").innerHTML = lista.map(v => {
+    const r = v.resultado;
+    let insignia = "", cuerpo = "";
+    if (v.estado === "hecho" && r) {
+      const ver = VER[r.veredicto] || VER["no verificable"];
+      insignia = `<span class="insignia" style="background:${ver.c}">${ver.t}</span>`;
+      cuerpo = `<div class="res">
+          ${r.resumen ? `<p><b>${esc(r.resumen)}</b></p>` : ""}
+          ${r.explicacion ? `<p>${esc(r.explicacion)}</p>` : ""}
+          ${r.dato_real ? `<p class="dato">Dato real: ${esc(r.dato_real)}</p>` : ""}
+          ${(r.fuentes || []).length ? `<ul class="fuentes">${r.fuentes.map(f => `<li><a href="${esc(urlSegura(f.url))}" target="_blank" rel="noopener">${esc(f.titulo)}</a></li>`).join("")}</ul>` : ""}
+        </div>
+        <div class="acciones">
+          <span class="modelo-chip">Verificado con ${esc(nombreModelo(r.modelo))}</span>
+          <span style="flex:1"></span>
+          ${botonesReverificar(v.i, "↻ ")}
+        </div>`;
+    } else if (v.estado === "error") {
+      insignia = `<span class="insignia" style="background:var(--falso);color:#fff">Error</span>`;
+      cuerpo = `<div class="error-txt">${esc(v.error)}</div><div class="acciones">${botonesReverificar(v.i, "Reintentar con ")}</div>`;
+    } else {
+      insignia = `<span class="quien"><span class="girando"></span> ${v.estado === "verificando" ? "Verificando…" : "En espera"}</span>`;
+    }
+    return `<div class="tarjeta" data-t="${v.t}" data-i="${v.i}">
+      <div class="cab"><button class="ts" data-ir="${v.t}">${fmt(v.t)}</button><span class="quien">${esc(v.quien)}${v.tema ? " · " + esc(v.tema) : ""}</span>${insignia}</div>
+      <div class="afirm">${esc(v.afirmacion)}</div>
+      ${v.cita ? `<div class="cita">“${esc(v.cita)}”</div>` : ""}
+      ${cuerpo}
+    </div>`;
+  }).join("");
+}
+function botonesReverificar(i, prefijo) {
+  return ["sonnet", "opus"].map(m =>
+    `<button class="boton mini tip-izq" data-reintentar="${i}" data-modelo="${m}" data-tip="${esc(TIP_REVERIF[m])}">${prefijo}${nombreModelo(m)}</button>`).join("");
+}
+$("#resumen").addEventListener("click", ev => {
+  const c = ev.target.closest("[data-filtro]");
+  if (!c) return;
+  const f = c.dataset.filtro;
+  filtro = (!f || filtro === f) ? null : f;
+  ultimoVerif = ""; pintarVerificaciones();
+});
+document.addEventListener("click", async ev => {
+  const ir = ev.target.closest("[data-ir]");
+  if (ir) { irA(parseFloat(ir.dataset.ir)); return; }
+  const re = ev.target.closest("[data-reintentar]");
+  if (re) {
+    re.disabled = true;
+    try {
+      await api(`/api/trabajos/${actual}/verificaciones/${re.dataset.reintentar}/reintentar`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ modelo: re.dataset.modelo || "" }) });
+    } catch (e) { alert(e.message); }
+    refrescar();
+  }
+});
+
+// ---------- transcripción ----------
+function pintarTranscripcion() {
+  $("#trans").innerHTML = segs.length ? segs.map((s, i) =>
+    `<div class="seg" data-i="${i}" data-ir="${s.inicio}"><span class="ts">${fmt(s.inicio)}</span><span>${esc(s.texto)}</span></div>`).join("")
+    : `<div style="color:var(--suave)">La transcripción irá apareciendo aquí mientras se procesa.</div>`;
+}
+let segActual = -1;
+$("#video").addEventListener("timeupdate", () => {
+  const t = $("#video").currentTime;
+  // segmento actual
+  let lo = 0, hi = segs.length - 1, idx = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (segs[m].inicio <= t) { idx = m; lo = m + 1; } else hi = m - 1; }
+  if (idx !== segActual) {
+    document.querySelector(".seg.ahora")?.classList.remove("ahora");
+    const el = document.querySelector(`.seg[data-i="${idx}"]`);
+    if (el) {
+      el.classList.add("ahora");
+      const panel = $("#panelTrans");
+      if ($("#seguir").checked && panel.classList.contains("activo") && panel.scrollHeight > panel.clientHeight + 4) {
+        panel.scrollTo({ top: el.offsetTop - panel.clientHeight / 2, behavior: "smooth" });
+      }
+    }
+    segActual = idx;
+  }
+  moverCabezal();
+  // tarjeta de verificación que se está diciendo ahora
+  document.querySelectorAll(".tarjeta").forEach(c => {
+    const ct = parseFloat(c.dataset.t);
+    c.classList.toggle("ahora", t >= ct && t < ct + 20);
+  });
+});
+
+// ---------- chat ----------
+function formatoClaude(texto) {
+  let h = esc(texto);
+  h = h.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  h = h.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  h = h.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+  h = h.replace(/\[(\d{1,2}):(\d{2})(?::(\d{2}))?\]/g, (m, a, b, c) => {
+    const s = c !== undefined ? (+a) * 3600 + (+b) * 60 + (+c) : (+a) * 60 + (+b);
+    return `<button class="ts" data-ir="${s}">${m.slice(1, -1)}</button>`;
+  });
+  return h.replace(/\n/g, "<br>");
+}
+function pintarChat() {
+  const clave = JSON.stringify([estado.chat, estado.chat_ocupado, estado.n_segmentos > 0]);
+  if (clave === ultimoChat) return;
+  ultimoChat = clave;
+  const msgs = estado.chat || [];
+  let h = "";
+  if (!msgs.length) {
+    h = `<div style="color:var(--suave);margin-bottom:10px">Pregúntale a Claude sobre el vídeo: puede consultar la transcripción, las verificaciones y buscar en internet.</div>
+      <div class="sugerencias">
+        <button class="chip" data-sug="Hazme un resumen del vídeo y de quién dice qué.">Resumen del vídeo</button>
+        <button class="chip" data-sug="¿Cuáles son las afirmaciones más graves que no se sostienen?">Lo más grave</button>
+        <button class="chip" data-sug="¿Hay alguna afirmación importante que no se haya verificado? Verifícala.">¿Falta algo?</button>
+      </div>`;
+  }
+  h += msgs.map(m => `<div class="mensaje ${m.rol}">${m.rol === "usuario" ? esc(m.texto).replace(/\n/g, "<br>") : formatoClaude(m.texto)}${m.rol === "claude" && m.modelo ? `<div class="modelo-msg">${esc(nombreModelo(m.modelo))}</div>` : ""}</div>`).join("");
+  if (estado.chat_ocupado) h += `<div class="mensaje claude"><span class="girando"></span> Claude está pensando…</div>`;
+  $("#mensajes").innerHTML = h;
+  $("#mensajes").scrollTop = $("#mensajes").scrollHeight;
+  $("#enviarChat").disabled = !!estado.chat_ocupado || !estado.n_segmentos;
+}
+async function enviarChat(texto) {
+  texto = (texto || "").trim();
+  if (!texto || !actual) return;
+  $("#entradaChat").value = "";
+  estado.chat = [...(estado.chat || []), { rol: "usuario", texto }];
+  estado.chat_ocupado = true;
+  pintarChat();
+  try {
+    estado = await api(`/api/trabajos/${actual}/chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mensaje: texto, modelo: $("#modeloChat").value }) });
+  } catch (e) {
+    estado.chat.push({ rol: "error", texto: e.message });
+    estado.chat_ocupado = false;
+  }
+  ultimoChat = ""; pintarChat();
+  refrescar(); // la respuesta llega en segundo plano; el refresco la recoge
+}
+$("#formChat").addEventListener("submit", ev => { ev.preventDefault(); enviarChat($("#entradaChat").value); });
+$("#entradaChat").addEventListener("keydown", ev => {
+  if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); enviarChat($("#entradaChat").value); }
+});
+$("#mensajes").addEventListener("click", ev => {
+  const s = ev.target.closest("[data-sug]");
+  if (s) enviarChat(s.dataset.sug);
+});
+
+// ---------- pestañas ----------
+document.querySelectorAll(".pestanas button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".pestanas button").forEach(x => x.classList.toggle("activa", x === b));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("activo", p.id === b.dataset.p));
+  if (esMovil()) $(".pestanas").scrollIntoView({ behavior: "smooth", block: "start" });
+}));
+
+// recordar los modelos elegidos
+["modo", "modeloChat"].forEach(id => {
+  const v = leerPref("verif_" + id);
+  if (v && [...$("#" + id).options].some(o => o.value === v)) $("#" + id).value = v;
+  $("#" + id).addEventListener("change", () => guardarPref("verif_" + id, $("#" + id).value));
+});
+
+comprobar();
+cargarLista().then(() => {
+  const primero = document.querySelector(".trabajo");
+  if (primero) seleccionar(primero.dataset.id);
+});
+setInterval(cargarLista, 6000);
+</script>
+</body>
+</html>

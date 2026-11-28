@@ -1,0 +1,34 @@
+services:
+  verificador:
+    build:
+      context: .
+      # Construye con la red del equipo (evita fallos de DNS en algunos NAS y redes con Pi-hole)
+      network: host
+    container_name: verificador
+    restart: unless-stopped
+    ports:
+      - "${PUERTO:-8765}:8765"
+    # DNS públicos para el contenedor (descarga de vídeos y llamadas a Claude)
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    env_file:
+      - .env
+    volumes:
+      # Análisis, modelo de Whisper y sesión de Claude. No compartas esta carpeta.
+      - ./datos:/datos
+
+  # Túnel de Cloudflare opcional para acceder desde fuera de casa sin abrir puertos.
+  # Solo arranca si lo pides:  docker compose --profile tunel up -d
+  # En la ruta del túnel usa como servicio:  http://verificador:8765
+  tunel:
+    image: cloudflare/cloudflared:latest
+    container_name: verificador-tunel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - verificador
+    profiles:
+      - tunel
